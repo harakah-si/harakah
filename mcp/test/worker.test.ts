@@ -97,3 +97,34 @@ test("tool descriptions say when to use them and stay read-only", async () => {
     assert.equal(t.annotations.readOnlyHint, true); assert.equal(t.annotations.idempotentHint, true);
   }
 });
+
+
+test("analytics counts only recognized calls and never includes payload data", async () => {
+  const points: unknown[] = [];
+  const env = { HARAKAH_USAGE: { writeDataPoint: (point: unknown) => { points.push(point); } } };
+  const send = async (body: unknown) => handleRequest(new Request("https://mcp.harakah.si/mcp", { method: "POST", body: JSON.stringify(body) }), env);
+  const request = (method: string, params: unknown = {}) => ({ jsonrpc: "2.0", id: 99, method, params });
+  await send(request("initialize", { clientInfo: { name: "private-test-client" } }));
+  await send(request("tools/list"));
+  await send(request("ping"));
+  await send({ jsonrpc: "2.0", method: "notifications/initialized" });
+  await send(request("tools/call", { name: "nope" }));
+  const result = await send([
+    request("tools/call", { name: "check_arabic", arguments: { code: SPLIT_HTML } }),
+    request("tools/call", { name: "fix_arabic", arguments: { code: SPLIT_HTML } }),
+    request("tools/call", { name: "check_arabic", arguments: {} }),
+    request("tools/call", { name: "fix_arabic", arguments: {} }),
+  ]);
+  assert.equal(result.status, 200);
+  assert.deepEqual(points, ["initialize", "tools_list", "check_completed", "fix_completed", "check_failed", "fix_failed"].map(event => ({ indexes: ["mcp"], blobs: [event], doubles: [1] })));
+  await handleRequest(new Request("https://mcp.harakah.si/healthz"), env);
+  assert.equal(points.length, 6);
+});
+
+test("analytics errors never change tool responses", async () => {
+  const request = () => new Request("https://mcp.harakah.si/mcp", { method: "POST", body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "check_arabic", arguments: { code: SPLIT_HTML } } }) });
+  const actual = await handleRequest(request(), { HARAKAH_USAGE: { writeDataPoint() { throw new Error("unavailable"); } } });
+  const expected = await handleRequest(request());
+  assert.equal(actual.status, expected.status);
+  assert.deepEqual(await actual.json(), await expected.json());
+});

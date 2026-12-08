@@ -17,3 +17,8 @@ globs = ["**/*.js"]
 # Workers Paid: Remotion parsing needs ~300 ms CPU per call (free plan: 10 ms -> error 1102)
 [limits]
 cpu_ms = 30000
+
+# Anonymous operation counters only; never enable request-body logging.
+[[analytics_engine_datasets]]
+binding = "HARAKAH_USAGE"
+dataset = "harakah_mcp_usage"

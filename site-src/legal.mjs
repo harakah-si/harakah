@@ -3,6 +3,7 @@
 // the site has no accounts or forms, the CLI sends nothing to Harakah, the hosted tool at mcp.harakah.si (mcp/) processes the
 // code it's sent in memory and stores nothing, and the only collectors are npm and Cloudflare.
 export const UPDATED = "2026-10-22";
+const PRIVACY_UPDATED = "2026-12-07";
 
 const ar = (s) => `<section lang="ar" dir="rtl">${s}</section>`;
 const en = (s) => `<section lang="en" dir="ltr">${s}</section>`;
@@ -12,7 +13,7 @@ export const PAGES = {
     title: "Privacy · الخصوصية",
     desc: "What harakah.si, the harakah-fixer tool and the hosted Harakah tool collect: no accounts, no cookies, and code sent to the hosted tool is not stored.",
     body: ar(`<h1>سياسة الخصوصية</h1>
-<p class="upd">آخر تحديث: ${UPDATED}</p>
+<p class="upd">آخر تحديث: ${PRIVACY_UPDATED}</p>
 <p>أنا عمرو الإمام، أطوّر حركة وأشغّلها بنفسي. هذي الصفحة تشرح بالضبط وش يوصلني ووش ما يوصلني.</p>
 <h2>باختصار</h2>
 <ul><li>الموقع ما فيه حسابات ولا نماذج تسجيل ولا كوكيز.</li>
@@ -28,10 +29,11 @@ export const PAGES = {
 <h2>الأداة المستضافة (mcp.harakah.si)</h2>
 <p>إضافة حركة في ChatGPT وموصّل حركة في Claude (وأي مساعد يدعم MCP) يقدرون يستدعون أداتين مستضافتين: <code>check_arabic</code> و<code>fix_arabic</code>. ما تحتاج حساب ولا تسجيل دخول.</p>
 <ul><li><strong>اللي يوصلني:</strong> كود ملف واحد (صفحة HTML أو مكوّن Remotion) يرسله المساعد مع خيارات بسيطة مثل نوع الأرقام. هذا الكود ممكن يحتوي أي نص موجود في ملفك، فلا ترسل ملفات فيها معلومات شخصية أو سرية. ومع كل طلب تشوف Cloudflare بيانات تقنية مثل عنوان IP ووقت الطلب.</li>
-<li><strong>الغرض:</strong> فحص النص العربي في الكود وإصلاحه وإرجاع النتيجة للمساعد، بس.</li>
+<li><strong>الغرض:</strong> فحص النص العربي وإصلاحه وإرجاع النتيجة للمساعد، وقياس عدد العمليات دون تحديد هوية المستخدم.</li>
 <li><strong>مدة الاحتفاظ:</strong> الكود ينعالج في الذاكرة ويختفي أول ما ترجع النتيجة. ما أخزّنه في قاعدة بيانات أو ملف، وما أسجّله، وسجلات Workers مطفّية. Cloudflare تحتفظ ببيانات الطلب التقنية (مو محتوى الكود) لفترة محدودة عشان الأمان ومنع الإساءة، حسب <a href="https://www.cloudflare.com/privacypolicy/">سياسة خصوصية Cloudflare</a>.</li>
 <li><strong>الجهات المستلمة:</strong> Cloudflare فقط، كمعالج يشغّل الأداة على Cloudflare Workers. ما أبيع البيانات ولا أشاركها مع أحد ولا أستخدمها لتدريب نماذج.</li>
-<li><strong>تحكّمك:</strong> الأداة ما تشتغل إلا لما يستدعيها المساعد في محادثتك، وتقدر تعطّل الإضافة أو تشغّل أداة harakah-fixer على جهازك بدالها عشان ما يطلع كودك من جهازك. وبما إني ما أخزّن شي، ما عندي بيانات عنك أقدر أعرضها أو أحذفها.</li></ul>
+<li><strong>تحكّمك:</strong> الأداة ما تشتغل إلا لما يستدعيها المساعد في محادثتك، وتقدر تعطّل الإضافة أو تشغّل أداة harakah-fixer على جهازك بدالها عشان ما يطلع كودك من جهازك. ما نحتفظ بالكود أو بسجلات إحصائية مرتبطة بهويتك لعرضها أو حذفها.</li></ul>
+<p>قد نسجّل في Cloudflare Analytics Engine نوع العملية (اتصال، عرض الأدوات، فحص أو إصلاح ناجح أو فاشل) ووقت حدوثها فقط لقياس الاستخدام. لا نرسل الكود أو النتيجة أو رسائل الخطأ أو عنوان IP أو معرّفات المستخدم إلى هذه الإحصائيات. لا تُستخدم لتتبّع الأفراد.</p>
 <h2>الأمان</h2>
 <p>كل الاتصالات بالموقع والأداة المستضافة مشفّرة بـ HTTPS. الأداة ما تفتح روابط ولا تتصل بأي خدمة ثانية، وما عندها وصول لحساباتك أو ملفاتك، تشوف بس الكود اللي ينرسل لها.</p>
 <h2>الأطفال</h2>
@@ -41,7 +43,7 @@ export const PAGES = {
 <h2>التغييرات والتواصل</h2>
 <p>إذا تغيّرت هذي السياسة أحدّث التاريخ فوق. لأي سؤال: <a href="mailto:hello@harakah.si">hello@harakah.si</a>.</p>`) +
     en(`<h1>Privacy policy</h1>
-<p class="upd">Last updated: ${UPDATED}</p>
+<p class="upd">Last updated: ${PRIVACY_UPDATED}</p>
 <p>Harakah is built and run by me, Amro Alemam. This page explains exactly what reaches me and what doesn't.</p>
 <h2>In short</h2>
 <ul><li>The site has no accounts, no sign-up forms and no cookies.</li>
@@ -57,10 +59,11 @@ export const PAGES = {
 <h2>The hosted tool (mcp.harakah.si)</h2>
 <p>The Harakah plugin for ChatGPT, the Harakah connector for Claude and any other MCP client can call two hosted tools, <code>check_arabic</code> and <code>fix_arabic</code>. They need no account or sign-in.</p>
 <ul><li><strong>What we receive:</strong> the code of one file (an HTML page or a Remotion component) that the assistant sends, plus simple options such as the digit style. That code can contain any text that's in your file, so don't send files with personal or confidential information. With each request, Cloudflare also sees technical data such as your IP address and the time of the request.</li>
-<li><strong>Purpose:</strong> only to check and fix the Arabic text in that code and return the result to the assistant.</li>
+<li><strong>Purpose:</strong> to check and fix Arabic text, return the result to the assistant, and measure anonymous operation counts.</li>
 <li><strong>Retention:</strong> the code is processed in memory and discarded as soon as the result is returned. We don't save it to a database or file or log it, and Workers logging is turned off. Cloudflare keeps technical request data (not the code itself) for a limited time for security and abuse prevention, under <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</li>
 <li><strong>Recipients:</strong> only Cloudflare, as the processor that runs the tool on Cloudflare Workers. We don't sell or share the data, and we don't use it to train models.</li>
-<li><strong>Your controls:</strong> the tool runs only when the assistant calls it in your conversation. You can turn the plugin off, or run harakah-fixer on your computer instead so your code never leaves it. Because we store nothing, we hold no data about you to show or delete.</li></ul>
+<li><strong>Your controls:</strong> the tool runs only when the assistant calls it in your conversation. You can turn the plugin off, or run harakah-fixer on your computer instead so your code never leaves it. We retain no code or user-linked analytics records to show or delete.</li></ul>
+<p>Cloudflare Analytics Engine may record the operation category (connection, tool discovery, successful or failed check or fix) and event time for aggregate usage measurement. We do not send code, results, error text, IP addresses or user identifiers to this dataset. It is not used to track individuals.</p>
 <h2>Security</h2>
 <p>All connections to the site and the hosted tool are encrypted with HTTPS. The hosted tool doesn't fetch URLs or call any other service, and it has no access to your accounts or files; it only sees the code sent to it.</p>
 <h2>Children</h2>
