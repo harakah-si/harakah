@@ -95,9 +95,11 @@ test("static site: a real 404 page, and a CSP that allows exactly the pages' inl
   const csp = /Content-Security-Policy: (.*)/.exec(fs.readFileSync(path.join(out, "_headers"), "utf8"))![1];
   const directive = (name: string) => csp.split("; ").find((d) => d.startsWith(name + " "))!;
   assert.doesNotMatch(directive("script-src"), /unsafe-inline|unsafe-eval/);
-  // the only outside sources: Cloudflare Web Analytics (beacon script + its report endpoint), nothing else
-  assert.deepEqual(directive("script-src").split(" ").filter((x) => /^https?:/.test(x)), ["https://static.cloudflareinsights.com"]);
-  assert.equal(directive("connect-src"), "connect-src 'self' https://cloudflareinsights.com");
+  // the only outside sources: Cloudflare Web Analytics (beacon script + its report endpoint) and Google Analytics 4
+  // (gtag.js + its collectors), nothing else
+  assert.deepEqual(directive("script-src").split(" ").filter((x) => /^https?:/.test(x)), ["https://static.cloudflareinsights.com", "https://www.googletagmanager.com"]);
+  assert.equal(directive("connect-src"), "connect-src 'self' https://cloudflareinsights.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com");
+  assert.equal(directive("img-src"), "img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com");
   for (const d of ["default-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'self'", "frame-ancestors 'none'"]) assert.ok(csp.includes(d), d);
   const pages = ["index.html", "en/index.html", "tool/index.html", "404.html"];
   for (const f of pages) for (const m of fs.readFileSync(path.join(out, f), "utf8").matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)) {
