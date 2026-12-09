@@ -97,10 +97,14 @@ function assertClean(r: Awaited<ReturnType<typeof visit>>, where: string) {
 const pageViews = (hits: Hit[]) => hits.flatMap((h) => h.params.filter(([k, v]) => k === "en" && v === "page_view")).length;
 
 test("GA on the wire: the landing page sends one clean page view, with a planted query, fragment and referrer", async (t) => {
-  const r = await visit(`/?lang=ar&utm_source=${PROBE}&email=a%40b.co&q=${encodeURIComponent(LINE)}#${PROBE}`,
-    { referrer: `https://news.example/story?id=${PROBE}` });
+  // q, s, search, query and keyword are the keys GA's site search reads from the address itself
+  const r = await visit(`/?lang=ar&utm_source=${PROBE}&email=a%40b.co&q=${encodeURIComponent(LINE)}&s=${PROBE}&search=${PROBE}` +
+    `&query=${PROBE}&keyword=${PROBE}#${PROBE}`, {
+    referrer: `https://news.example/story?id=${PROBE}`,
+    act: async (page) => { await page.evaluate((probe) => { location.hash = probe + "2"; history.back(); }, PROBE); },
+  });
   if (!assertClean(r, "landing")) return t.skip("gtag.js unreachable from this machine (runs in CI)");
-  assert.equal(pageViews(r.hits), 1, "one page view per load");
+  assert.equal(pageViews(r.hits.slice(0, r.afterLoad)), 1, "one page view per load");
   const dl = r.hits.flatMap((h) => h.params).find(([k]) => k === "dl")![1];
   assert.equal(dl, "https://harakah.si/?lang=ar");
   const dr = r.hits.flatMap((h) => h.params).find(([k]) => k === "dr")?.[1];

@@ -15,6 +15,7 @@
   'use strict';
   var MEASUREMENT_ID = 'G-JKC6J9TEJW';
   var ALLOWED_HOST = 'harakah.si';
+  var SEARCH_KEYS = ['q', 's', 'search', 'query', 'keyword'];   // GA's default site-search parameters
   var INIT_KEY = '__harakahAnalyticsInit';
   var EXCLUDED_PATH = /^\/(api|cdn-cgi|functions)(\/|$)/i;
   var CONSENT_ZONES = /^(Europe\/|Atlantic\/(Azores|Canary|Faroe|Madeira|Reykjavik)$|Africa\/Ceuta$|Asia\/(Famagusta|Nicosia)$|Arctic\/Longyearbyen$)/;
@@ -193,6 +194,24 @@
       if (msg.classList.contains('err')) track('waitlist_error', { reason: form.querySelector('[aria-invalid="true"]') ? 'invalid' : 'not_saved' });
     }).observe(msg, { attributes: true, attributeFilter: ['class'] });
   }
+
+  // GA's history page views read the full address. While it carries more than ?lang= (a shared link's parameters), a
+  // back/forward or #fragment move is not passed on to listeners added after this one (gtag's; the site has none).
+  function dirty() { return cleanLocation(w.location) !== w.location.protocol + '//' + w.location.host + (w.location.pathname || '/') + (w.location.search || ''); }
+  function hold(e) { if (dirty()) e.stopImmediatePropagation(); }
+  if (w.addEventListener) { w.addEventListener('popstate', hold); w.addEventListener('hashchange', hold); }
+
+  // GA's site search reads these keys from the browser's own address, not from page_location, and sends their values
+  // as search_term (the wire test caught an Arabic line in ?q= going out). The site uses none of them, so they leave
+  // the address before gtag loads.
+  try {
+    var q = new w.URLSearchParams(loc.search || ''), dropped = false;
+    SEARCH_KEYS.forEach(function (k) { if (q.has(k)) { q.delete(k); dropped = true; } });
+    if (dropped && w.history && w.history.replaceState) {
+      var rest = q.toString();
+      w.history.replaceState(w.history.state, '', (loc.pathname || '/') + (rest ? '?' + rest : '') + (loc.hash || ''));
+    }
+  } catch (e) { /* an address the browser won't rewrite stays as it is */ }
 
   var src = 'https://www.googletagmanager.com/gtag/js?id=' + MEASUREMENT_ID;
   if (!doc.querySelector('script[src="' + src + '"]')) {

@@ -32,13 +32,16 @@ function page(o: Opts = {}) {
     addEventListener: (t: string, f: any) => { (listeners[t] ||= []).push(f); },
   };
   const w: any = {
-    location: { protocol: url.protocol, hostname: url.hostname, host: url.host, pathname: url.pathname, search: url.search },
+    location: { protocol: url.protocol, hostname: url.hostname, host: url.host, pathname: url.pathname, search: url.search, hash: url.hash },
     navigator: { globalPrivacyControl: o.gpc ?? false, doNotTrack: o.dnt ?? null },
     Intl: { DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone: o.zone ?? "Asia/Riyadh" }) }) },
     document,
     getSelection: () => o.selection ?? "",
     MutationObserver: class { f: () => void; constructor(f: () => void) { this.f = f; } observe() { observers.push(this.f); } },
-    Date, Math, Object, String, isFinite,
+    Date, Math, Object, String, isFinite, URLSearchParams,
+    history: { state: null, replaced: [] as string[], replaceState(_s: unknown, _t: string, u: string) { this.replaced.push(u); } },
+    winListeners: {} as Record<string, ((e: any) => void)[]>,
+    addEventListener(t: string, f: any) { (this.winListeners[t] ||= []).push(f); },
   };
   w.window = w;
   vm.runInNewContext(SRC, w);
@@ -212,4 +215,24 @@ test("analytics: the built site tags the landing, /tool/ and doc pages once each
   }
   assert.doesNotMatch(fs.readFileSync(path.join(out, "404.html"), "utf8"), /analytics\.js/);
   fs.rmSync(out, { recursive: true, force: true });
+});
+
+test("analytics: GA's site-search parameters leave the address before gtag loads; the rest stays", () => {
+  const { w } = page({ href: "https://harakah.si/tool/?lang=en&q=%D9%85&ref=x&keyword=y#k" });
+  assert.deepEqual(w.history.replaced, ["/tool/?lang=en&ref=x#k"]);
+  const clean = page({ href: "https://harakah.si/?lang=ar" }).w;
+  assert.deepEqual(clean.history.replaced, []);
+});
+
+test("analytics: back/forward and #fragment moves are held from gtag while the address carries more than ?lang=", () => {
+  let stopped = 0;
+  const ev = { stopImmediatePropagation: () => { stopped++; } };
+  const shared = page({ href: "https://harakah.si/?lang=ar&utm_source=x" }).w;
+  shared.winListeners.popstate[0](ev);
+  shared.winListeners.hashchange[0](ev);
+  assert.equal(stopped, 2);
+  const plain = page({ href: "https://harakah.si/?lang=ar" }).w;
+  plain.winListeners.popstate[0](ev);
+  plain.winListeners.hashchange[0](ev);
+  assert.equal(stopped, 2);
 });
