@@ -9,7 +9,9 @@ import path from "node:path";
 import vm from "node:vm";
 import { execFileSync } from "node:child_process";
 
-const SRC = fs.readFileSync("site-src/analytics.js", "utf8");
+const SHIPPED = fs.readFileSync("site-src/analytics.js", "utf8");
+// the tests below exercise the script as it runs once un-paused
+const SRC = SHIPPED.replace("var PAUSED = true;", "var PAUSED = false;");
 
 type Opts = { href?: string; zone?: string; gpc?: boolean; dnt?: string; referrer?: string; title?: string; lang?: string; selection?: string; withWaitlist?: boolean };
 
@@ -200,7 +202,7 @@ test("analytics: the waitlist reports a sign-up once and failures by reason, nev
 test("analytics: the built site tags the landing, /tool/ and doc pages once each, and not the 404", () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), "hz-ga-"));
   execFileSync(process.execPath, ["scripts/build-static.mjs"], { env: { PATH: process.env.PATH!, HARAKAH_SITE_OUT: out, SITE_ORIGIN: "https://harakah.si" }, encoding: "utf8" });
-  assert.equal(fs.readFileSync(path.join(out, "analytics.js"), "utf8"), SRC);
+  assert.equal(fs.readFileSync(path.join(out, "analytics.js"), "utf8"), SHIPPED);
   for (const f of ["index.html", "en/index.html", "tool/index.html", "privacy/index.html", "terms/index.html", "support/index.html", "mcp/index.html"]) {
     const html = fs.readFileSync(path.join(out, f), "utf8");
     assert.equal(html.split('<script defer src="/analytics.js"></script>').length - 1, 1, f);
@@ -208,4 +210,19 @@ test("analytics: the built site tags the landing, /tool/ and doc pages once each
   }
   assert.doesNotMatch(fs.readFileSync(path.join(out, "404.html"), "utf8"), /analytics\.js/);
   fs.rmSync(out, { recursive: true, force: true });
+});
+
+test("analytics: while paused, the shipped script loads nothing and sends nothing, even on harakah.si", () => {
+  const added: unknown[] = [];
+  const w: any = {
+    location: new URL("https://harakah.si/tool/?q=x"), navigator: {}, addEventListener() {},
+    Intl: { DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone: "America/New_York" }) }) },
+    document: { title: "Harakah", referrer: "", documentElement: { lang: "ar", getAttribute: () => null }, head: { appendChild: (s: unknown) => added.push(s) },
+      createElement: () => ({}), querySelector: () => null, addEventListener() {} },
+    Date, Math, Object, String, isFinite,
+  };
+  w.window = w;
+  vm.runInNewContext(SHIPPED, w);
+  assert.equal(w.dataLayer, undefined);
+  assert.equal(added.length, 0);
 });

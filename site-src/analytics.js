@@ -15,6 +15,9 @@
   'use strict';
   var MEASUREMENT_ID = 'G-JKC6J9TEJW';
   var ALLOWED_HOST = 'harakah.si';
+  // Paused 2026-12-09: a wire test showed the Google tag still sending the browser's full address (query included)
+  // despite the cleaned page_location. Nothing loads until test/analytics-network.test.ts passes.
+  var PAUSED = true;
   var INIT_KEY = '__harakahAnalyticsInit';
   var EXCLUDED_PATH = /^\/(api|cdn-cgi|functions)(\/|$)/i;
   var CONSENT_ZONES = /^(Europe\/|Atlantic\/(Azores|Canary|Faroe|Madeira|Reykjavik)$|Africa\/Ceuta$|Asia\/(Famagusta|Nicosia)$|Arctic\/Longyearbyen$)/;
@@ -108,7 +111,7 @@
 
   var w = window;
   w.harakahAnalytics = { isEligible: isEligible, cleanLocation: cleanLocation, cleanReferrer: cleanReferrer, cleanParams: cleanParams, pageType: pageType, commandOf: commandOf };
-  if (!isEligible(w)) return;
+  if (PAUSED || !isEligible(w)) return;
   if (w[INIT_KEY]) return;
   w[INIT_KEY] = true;
 
