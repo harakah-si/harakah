@@ -88,6 +88,8 @@ test("analytics: loads once on https://harakah.si with Google signals and ad per
   const set = cmds.filter((a) => a[0] === "set");
   assert.equal(set.length, 1);
   assert.ok(cmds.indexOf(set[0]) < cmds.indexOf(config));
+  // and before 'js': after it, GA's own page view keeps the full address (caught with the real tag)
+  assert.ok(cmds.indexOf(set[0]) < cmds.findIndex((a) => a[0] === "js"));
   assert.equal(set[0][1].page_location, "https://harakah.si/en/?lang=en");
   assert.equal(set[0][1].page_referrer, "https://news.example/");
   assert.equal(set[0][1].site_language, "en");

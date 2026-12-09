@@ -118,13 +118,14 @@
   var gtag = function () { w.dataLayer.push(arguments); };
   w.gtag = w.gtag || gtag;
   gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
-  gtag('js', new Date());
   // The cleaned address, referrer and title are set for every hit, not passed to one event: GA otherwise reads the
   // browser's own address for each event and for the page view it sends by itself (it sends one even with
-  // send_page_view off). So GA's single page view, its history page views and our events all carry these.
+  // send_page_view off). The set has to come before gtag('js'): after it, GA's own page view still carries the full
+  // address (test/analytics-network.test.ts, with the real tag, catches that).
   var pv = { page_location: cleanLocation(loc), page_referrer: cleanReferrer(doc.referrer, loc), page_title: doc.title,
     site_language: (root.getAttribute('data-lang') || root.lang) === 'en' ? 'en' : 'ar' };
   gtag('set', pv);
+  gtag('js', new Date());
   gtag('config', MEASUREMENT_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
 
   function track(name, params) {
