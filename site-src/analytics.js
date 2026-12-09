@@ -10,11 +10,12 @@
 // - page_location keeps only the path and ?lang=; page_referrer keeps a same-origin path or another site's origin.
 // - Events go through an allowlist: known names and parameters, short ASCII values only. Code, commands as typed,
 //   copied text and email addresses never reach it: copies are reported by which command they were, from a fixed list.
-// - Initialises once per page; the page view is sent once.
+// - Initialises once per page; GA sends the one page view, with the cleaned address.
 (function () {
   'use strict';
   var MEASUREMENT_ID = 'G-JKC6J9TEJW';
   var ALLOWED_HOST = 'harakah.si';
+  var SEARCH_KEYS = ['q', 's', 'search', 'query', 'keyword'];   // GA's default site-search parameters
   var INIT_KEY = '__harakahAnalyticsInit';
   var EXCLUDED_PATH = /^\/(api|cdn-cgi|functions)(\/|$)/i;
   var CONSENT_ZONES = /^(Europe\/|Atlantic\/(Azores|Canary|Faroe|Madeira|Reykjavik)$|Africa\/Ceuta$|Asia\/(Famagusta|Nicosia)$|Arctic\/Longyearbyen$)/;
@@ -118,18 +119,15 @@
   var gtag = function () { w.dataLayer.push(arguments); };
   w.gtag = w.gtag || gtag;
   gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+  // The cleaned address, referrer and title are set for every hit, not passed to one event: GA otherwise reads the
+  // browser's own address for each event and for the page view it sends by itself (it sends one even with
+  // send_page_view off). The set has to come before gtag('js'): after it, GA's own page view still carries the full
+  // address (test/analytics-network.test.ts, with the real tag, catches that).
+  var pv = { page_location: cleanLocation(loc), page_referrer: cleanReferrer(doc.referrer, loc), page_title: doc.title,
+    site_language: (root.getAttribute('data-lang') || root.lang) === 'en' ? 'en' : 'ar' };
+  gtag('set', pv);
   gtag('js', new Date());
-  var pv = { page_location: cleanLocation(loc), page_referrer: cleanReferrer(doc.referrer, loc), page_title: doc.title };
-  gtag('config', MEASUREMENT_ID, {
-    send_page_view: false,
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
-    page_location: pv.page_location,
-    page_referrer: pv.page_referrer,
-    page_title: pv.page_title,
-    site_language: (root.getAttribute('data-lang') || root.lang) === 'en' ? 'en' : 'ar'
-  });
-  gtag('event', 'page_view', pv);
+  gtag('config', MEASUREMENT_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
 
   function track(name, params) {
     var clean = cleanParams(name, params || {});
@@ -196,6 +194,46 @@
       if (msg.classList.contains('err')) track('waitlist_error', { reason: form.querySelector('[aria-invalid="true"]') ? 'invalid' : 'not_saved' });
     }).observe(msg, { attributes: true, attributeFilter: ['class'] });
   }
+
+  // GA's history page views read the full address. While it carries more than ?lang= (a shared link's parameters), a
+  // back/forward or #fragment move is not passed on to listeners added after this one (gtag's; the site has none).
+  function dirty() { return cleanLocation(w.location) !== w.location.protocol + '//' + w.location.host + (w.location.pathname || '/') + (w.location.search || ''); }
+  function hold(e) { if (dirty()) e.stopImmediatePropagation(); }
+  if (w.addEventListener) { w.addEventListener('popstate', hold); w.addEventListener('hashchange', hold); }
+
+  // gtag also wraps history.pushState/replaceState and sends a page view with the raw new address. The site never calls
+  // them; if anything ever does with an address that carries more than ?lang=, the call goes straight to the browser and
+  // gtag's wrapper is skipped. Clean addresses still pass through gtag as usual.
+  function dirtyUrl(u) {
+    try {
+      var x = new w.URL(u == null ? w.location.href : String(u), w.location.href);
+      return cleanLocation(x) !== x.protocol + '//' + x.host + (x.pathname || '/') + (x.search || '');
+    } catch (e) { return true; }
+  }
+  var H = w.history;
+  ['pushState', 'replaceState'].forEach(function (name) {
+    var native = H && H[name];
+    if (typeof native !== 'function' || !w.URL) return;
+    var outer = null, busy = false;
+    function call(s, t, u) {
+      if (busy || !outer || dirtyUrl(u)) return native.call(H, s, t, u);
+      busy = true;
+      try { return outer.call(H, s, t, u); } finally { busy = false; }
+    }
+    try { Object.defineProperty(H, name, { configurable: true, get: function () { return call; }, set: function (f) { outer = f; } }); } catch (e) { }
+  });
+
+  // GA's site search reads these keys from the browser's own address, not from page_location, and sends their values
+  // as search_term (the wire test caught an Arabic line in ?q= going out). The site uses none of them, so they leave
+  // the address before gtag loads.
+  try {
+    var q = new w.URLSearchParams(loc.search || ''), dropped = false;
+    SEARCH_KEYS.forEach(function (k) { if (q.has(k)) { q.delete(k); dropped = true; } });
+    if (dropped && w.history && w.history.replaceState) {
+      var rest = q.toString();
+      w.history.replaceState(w.history.state, '', (loc.pathname || '/') + (rest ? '?' + rest : '') + (loc.hash || ''));
+    }
+  } catch (e) { /* an address the browser won't rewrite stays as it is */ }
 
   var src = 'https://www.googletagmanager.com/gtag/js?id=' + MEASUREMENT_ID;
   if (!doc.querySelector('script[src="' + src + '"]')) {

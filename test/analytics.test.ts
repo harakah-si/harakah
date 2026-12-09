@@ -32,13 +32,16 @@ function page(o: Opts = {}) {
     addEventListener: (t: string, f: any) => { (listeners[t] ||= []).push(f); },
   };
   const w: any = {
-    location: { protocol: url.protocol, hostname: url.hostname, host: url.host, pathname: url.pathname, search: url.search },
+    location: { href: url.href, protocol: url.protocol, hostname: url.hostname, host: url.host, pathname: url.pathname, search: url.search, hash: url.hash },
     navigator: { globalPrivacyControl: o.gpc ?? false, doNotTrack: o.dnt ?? null },
     Intl: { DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone: o.zone ?? "Asia/Riyadh" }) }) },
     document,
     getSelection: () => o.selection ?? "",
     MutationObserver: class { f: () => void; constructor(f: () => void) { this.f = f; } observe() { observers.push(this.f); } },
-    Date, Math, Object, String, isFinite,
+    Date, Math, Object, String, isFinite, URLSearchParams, URL,
+    history: { state: null, replaced: [] as string[], replaceState(_s: unknown, _t: string, u: string) { this.replaced.push(u); } },
+    winListeners: {} as Record<string, ((e: any) => void)[]>,
+    addEventListener(t: string, f: any) { (this.winListeners[t] ||= []).push(f); },
   };
   w.window = w;
   vm.runInNewContext(SRC, w);
@@ -81,19 +84,23 @@ test("analytics: loads once on https://harakah.si with Google signals and ad per
   assert.deepEqual(cmds[0], ["consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" }]);
   const config = cmds.find((a) => a[0] === "config");
   assert.equal(config[1], "G-JKC6J9TEJW");
-  assert.equal(config[2].send_page_view, false);
+  assert.equal(config[2].send_page_view, undefined, "GA sends the single page view itself");
   assert.equal(config[2].allow_google_signals, false);
   assert.equal(config[2].allow_ad_personalization_signals, false);
-  assert.equal(config[2].page_location, "https://harakah.si/en/?lang=en");
-  assert.equal(config[2].page_referrer, "https://news.example/");
-  assert.equal(config[2].site_language, "en");
-  const pv = events().filter((e) => e[0] === "page_view");
-  assert.equal(pv.length, 1);
-  assert.equal(pv[0][1].page_location, "https://harakah.si/en/?lang=en");
+  // the cleaned page fields are set for every hit (GA's page view, history page views, events), before the config
+  const set = cmds.filter((a) => a[0] === "set");
+  assert.equal(set.length, 1);
+  assert.ok(cmds.indexOf(set[0]) < cmds.indexOf(config));
+  // and before 'js': after it, GA's own page view keeps the full address (caught with the real tag)
+  assert.ok(cmds.indexOf(set[0]) < cmds.findIndex((a) => a[0] === "js"));
+  assert.equal(set[0][1].page_location, "https://harakah.si/en/?lang=en");
+  assert.equal(set[0][1].page_referrer, "https://news.example/");
+  assert.equal(set[0][1].site_language, "en");
+  assert.equal(events().filter((e) => e[0] === "page_view").length, 0, "no second page view sent by hand");
   // a second copy of the tag on the page does nothing
   vm.runInNewContext(SRC, w);
   assert.equal(scripts.length, 1);
-  assert.equal(events().filter((e) => e[0] === "page_view").length, 1);
+  assert.equal(commands().filter((a) => a[0] === "config" || a[0] === "set").length, 2);
 });
 
 test("analytics: never loads off production, under GPC/DNT, for Europe or an unknown time zone", () => {
@@ -208,4 +215,36 @@ test("analytics: the built site tags the landing, /tool/ and doc pages once each
   }
   assert.doesNotMatch(fs.readFileSync(path.join(out, "404.html"), "utf8"), /analytics\.js/);
   fs.rmSync(out, { recursive: true, force: true });
+});
+
+test("analytics: GA's site-search parameters leave the address before gtag loads; the rest stays", () => {
+  const { w } = page({ href: "https://harakah.si/tool/?lang=en&q=%D9%85&ref=x&keyword=y#k" });
+  assert.deepEqual(w.history.replaced, ["/tool/?lang=en&ref=x#k"]);
+  const clean = page({ href: "https://harakah.si/?lang=ar" }).w;
+  assert.deepEqual(clean.history.replaced, []);
+});
+
+test("analytics: back/forward and #fragment moves are held from gtag while the address carries more than ?lang=", () => {
+  let stopped = 0;
+  const ev = { stopImmediatePropagation: () => { stopped++; } };
+  const shared = page({ href: "https://harakah.si/?lang=ar&utm_source=x" }).w;
+  shared.winListeners.popstate[0](ev);
+  shared.winListeners.hashchange[0](ev);
+  assert.equal(stopped, 2);
+  const plain = page({ href: "https://harakah.si/?lang=ar" }).w;
+  plain.winListeners.popstate[0](ev);
+  plain.winListeners.hashchange[0](ev);
+  assert.equal(stopped, 2);
+});
+
+test("analytics: a history change to an address with more than ?lang= skips gtag's history wrapper", () => {
+  const { w } = page({ href: "https://harakah.si/tool/?lang=en" });
+  const h = w.history;
+  const seen: string[] = [];
+  const orig = h.replaceState;                       // what gtag would save before wrapping
+  h.replaceState = function (s: unknown, t: string, u: string) { seen.push(u); return orig.call(h, s, t, u); };
+  h.replaceState(null, "", "?text=%D9%85");
+  h.replaceState(null, "", "/tool/?lang=ar");
+  assert.deepEqual(seen, ["/tool/?lang=ar"]);
+  assert.deepEqual(h.replaced, ["?text=%D9%85", "/tool/?lang=ar"]);
 });
