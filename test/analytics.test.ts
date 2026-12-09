@@ -32,13 +32,13 @@ function page(o: Opts = {}) {
     addEventListener: (t: string, f: any) => { (listeners[t] ||= []).push(f); },
   };
   const w: any = {
-    location: { protocol: url.protocol, hostname: url.hostname, host: url.host, pathname: url.pathname, search: url.search, hash: url.hash },
+    location: { href: url.href, protocol: url.protocol, hostname: url.hostname, host: url.host, pathname: url.pathname, search: url.search, hash: url.hash },
     navigator: { globalPrivacyControl: o.gpc ?? false, doNotTrack: o.dnt ?? null },
     Intl: { DateTimeFormat: () => ({ resolvedOptions: () => ({ timeZone: o.zone ?? "Asia/Riyadh" }) }) },
     document,
     getSelection: () => o.selection ?? "",
     MutationObserver: class { f: () => void; constructor(f: () => void) { this.f = f; } observe() { observers.push(this.f); } },
-    Date, Math, Object, String, isFinite, URLSearchParams,
+    Date, Math, Object, String, isFinite, URLSearchParams, URL,
     history: { state: null, replaced: [] as string[], replaceState(_s: unknown, _t: string, u: string) { this.replaced.push(u); } },
     winListeners: {} as Record<string, ((e: any) => void)[]>,
     addEventListener(t: string, f: any) { (this.winListeners[t] ||= []).push(f); },
@@ -235,4 +235,16 @@ test("analytics: back/forward and #fragment moves are held from gtag while the a
   plain.winListeners.popstate[0](ev);
   plain.winListeners.hashchange[0](ev);
   assert.equal(stopped, 2);
+});
+
+test("analytics: a history change to an address with more than ?lang= skips gtag's history wrapper", () => {
+  const { w } = page({ href: "https://harakah.si/tool/?lang=en" });
+  const h = w.history;
+  const seen: string[] = [];
+  const orig = h.replaceState;                       // what gtag would save before wrapping
+  h.replaceState = function (s: unknown, t: string, u: string) { seen.push(u); return orig.call(h, s, t, u); };
+  h.replaceState(null, "", "?text=%D9%85");
+  h.replaceState(null, "", "/tool/?lang=ar");
+  assert.deepEqual(seen, ["/tool/?lang=ar"]);
+  assert.deepEqual(h.replaced, ["?text=%D9%85", "/tool/?lang=ar"]);
 });

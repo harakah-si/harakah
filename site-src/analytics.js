@@ -201,6 +201,28 @@
   function hold(e) { if (dirty()) e.stopImmediatePropagation(); }
   if (w.addEventListener) { w.addEventListener('popstate', hold); w.addEventListener('hashchange', hold); }
 
+  // gtag also wraps history.pushState/replaceState and sends a page view with the raw new address. The site never calls
+  // them; if anything ever does with an address that carries more than ?lang=, the call goes straight to the browser and
+  // gtag's wrapper is skipped. Clean addresses still pass through gtag as usual.
+  function dirtyUrl(u) {
+    try {
+      var x = new w.URL(u == null ? w.location.href : String(u), w.location.href);
+      return cleanLocation(x) !== x.protocol + '//' + x.host + (x.pathname || '/') + (x.search || '');
+    } catch (e) { return true; }
+  }
+  var H = w.history;
+  ['pushState', 'replaceState'].forEach(function (name) {
+    var native = H && H[name];
+    if (typeof native !== 'function' || !w.URL) return;
+    var outer = null, busy = false;
+    function call(s, t, u) {
+      if (busy || !outer || dirtyUrl(u)) return native.call(H, s, t, u);
+      busy = true;
+      try { return outer.call(H, s, t, u); } finally { busy = false; }
+    }
+    try { Object.defineProperty(H, name, { configurable: true, get: function () { return call; }, set: function (f) { outer = f; } }); } catch (e) { }
+  });
+
   // GA's site search reads these keys from the browser's own address, not from page_location, and sends their values
   // as search_term (the wire test caught an Arabic line in ?q= going out). The site uses none of them, so they leave
   // the address before gtag loads.
