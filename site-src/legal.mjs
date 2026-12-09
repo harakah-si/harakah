@@ -1,9 +1,10 @@
-// harakah.si /privacy/, /terms/ and /support/: static pages, Arabic and English on one page, no scripts, no cookies.
+// harakah.si /privacy/, /terms/ and /support/: static pages, Arabic and English on one page, no inline scripts.
 // scripts/build-static.mjs writes them with /tool/'s palette (same shell as the 404 page). Keep them true to the code:
-// the site has no accounts or forms, the CLI sends nothing to Harakah, the hosted tool at mcp.harakah.si (mcp/) processes the
-// code it's sent in memory and stores nothing, and the only collectors are npm and Cloudflare.
+// the site has no accounts and one optional form (the Pro waitlist, functions/api/waitlist.js), the CLI sends nothing to
+// Harakah, the hosted tool at mcp.harakah.si (mcp/) processes the code it's sent in memory and stores nothing, and the
+// collectors are npm, Cloudflare and Google Analytics 4 (site-src/analytics.js: events, cookies and when it doesn't load).
 export const UPDATED = "2026-10-22";
-const PRIVACY_UPDATED = "2026-12-07";
+const PRIVACY_UPDATED = "2026-12-09";
 
 const ar = (s) => `<section lang="ar" dir="rtl">${s}</section>`;
 const en = (s) => `<section lang="en" dir="ltr">${s}</section>`;
@@ -11,17 +12,25 @@ const en = (s) => `<section lang="en" dir="ltr">${s}</section>`;
 export const PAGES = {
   privacy: {
     title: "Privacy · الخصوصية",
-    desc: "What harakah.si, the harakah-fixer tool and the hosted Harakah tool collect: no accounts, no cookies, and code sent to the hosted tool is not stored.",
+    desc: "What harakah.si, the harakah-fixer tool and the hosted Harakah tool collect: no accounts, limited site analytics, and code sent to the hosted tool is not stored.",
     body: ar(`<h1>سياسة الخصوصية</h1>
 <p class="upd">آخر تحديث: ${PRIVACY_UPDATED}</p>
 <p>أنا عمرو الإمام، أطوّر حركة وأشغّلها بنفسي. هذي الصفحة تشرح بالضبط وش يوصلني ووش ما يوصلني.</p>
 <h2>باختصار</h2>
-<ul><li>الموقع ما فيه حسابات ولا نماذج تسجيل ولا كوكيز.</li>
+<ul><li>الموقع ما فيه حسابات. فيه نموذج واحد اختياري لقائمة انتظار حركة برو، يحفظ بريدك فقط.</li>
+<li>الموقع يستخدم Google Analytics 4 بكوكيز إحصائية عشان أفهم كيف يُستخدم، إلا إذا متصفحك يرسل إشارة عدم التتبّع أو كنت في أوروبا. ما ينرسل لها بريدك ولا أي كود أو نص تنسخه.</li>
 <li>أداة harakah-fixer ومهارة حركة تشتغل على جهازك، وما ترسل ملفاتك ولا أي بيانات لي.</li>
 <li>الأداة المستضافة (mcp.harakah.si) تستقبل الكود اللي يرسله لها مساعد الذكاء الاصطناعي، تفحصه أو تصلّحه في الذاكرة، وترجّع النتيجة. ما أخزّن الكود ولا النتيجة ولا أسجّلهم.</li>
-<li>الجهات الوحيدة اللي توصلها بيانات تقنية هم Cloudflare (استضافة الموقع والأداة المستضافة) وnpm (تنزيل الحزمة).</li></ul>
+<li>الجهات الوحيدة اللي توصلها بيانات تقنية هم Cloudflare (استضافة الموقع والأداة المستضافة) وGoogle (إحصائيات الموقع) وnpm (تنزيل الحزمة).</li></ul>
 <h2>الموقع harakah.si</h2>
 <p>الموقع مستضاف على Cloudflare Pages ويستخدم Cloudflare Web Analytics. هذي الإحصائيات ما تستخدم كوكيز، وتحسب زيارات الصفحات بمعلومات مثل الصفحة، والموقع اللي جيت منه، ونوع المتصفح والجهاز، والدولة التقريبية. Cloudflare تعالج عنوان IP وبيانات الطلب عشان تقدّم الموقع وتحميه، حسب <a href="https://www.cloudflare.com/privacypolicy/">سياسة خصوصية Cloudflare</a>.</p>
+<p>وأستخدم كمان Google Analytics 4 عشان أعرف أي الصفحات تنقرا، وأي الأوامر تنسخ، ومن وين تجي الزيارات. Google تعالج هذي البيانات نيابة عني حسب <a href="https://policies.google.com/privacy">سياسة خصوصية Google</a>. اللي ينرسل لها:</p>
+<ul><li>مسار الصفحة وعنوانها ولغتها (بدون أي معاملات ثانية في الرابط)، واسم الموقع اللي جيت منه فقط.</li>
+<li>أحداث بقيم ثابتة: أي أمر نسخته من قائمة معروفة (مثل <code>check</code> أو <code>doctor</code>) وليس نصّه، وضغطات روابط GitHub وnpm وX والتواصل، وفتح صفحة الأداة أو صفحات الشرح، وتغيير اللغة أو الوضع، والتفاعل مع العرض التجريبي، ونجاح التسجيل في قائمة الانتظار أو فشله.</li>
+<li>بيانات تقنية تجمعها Google تلقائياً، مثل نوع المتصفح والجهاز والدولة التقريبية. Google Analytics 4 ما تسجّل عناوين IP ولا تخزّنها.</li></ul>
+<p>ما ينرسل أبداً: بريدك الإلكتروني، ولا أي كود أو نص تنسخه أو تكتبه، ولا شي من الأداة المستضافة. ميزة Google signals وتخصيص الإعلانات مطفّية، وما أستخدم هذي البيانات للإعلانات. وتنحفظ في Google Analytics مدة أقصاها 14 شهر.</p>
+<p>الكوكيز: <code>_ga</code> و<code>_ga_JKC6J9TEJW</code>، تحفظها Google Analytics عشان تميّز الزيارات المتكررة، ومدتها لين سنتين. Google Analytics ما تنحمّل وهذي الكوكيز ما تنحفظ إذا متصفحك يرسل Global Privacy Control أو Do Not Track، أو إذا المنطقة الزمنية لجهازك في أوروبا. وتقدر تمنعها كمان بإضافة <a href="https://tools.google.com/dlpage/gaoptout">Google Analytics Opt-out</a> أو بأي حاجب إعلانات، والموقع يشتغل عادي بدونها.</p>
+<p>نموذج قائمة انتظار حركة برو اختياري: يحفظ بريدك ووقت التسجيل ولغة الصفحة في Cloudflare Workers KV، وأستخدمه بس عشان أرسل لك رسالة وحدة لما تنطلق حركة برو. ما يحفظ عنوان IP ولا نوع المتصفح. إذا تبي أشيل بريدك، راسلني على <a href="mailto:hello@harakah.si">hello@harakah.si</a>.</p>
 <p>اختياراتك في الموقع (اللغة، والوضع الفاتح أو الداكن، وشكل الأرقام، والألوان) تنحفظ في متصفحك فقط (localStorage)، وما توصلني.</p>
 <h2>الأداة والمهارة</h2>
 <p>أوامر <code>npx -y -p harakah-fixer harakah-fix</code> تفحص وتصلّح الملفات على جهازك. الأداة ما فيها تتبّع ولا إحصائيات استخدام، وما ترسل كودك لأي مكان. أول مرة تشغّلها، npx ينزّل الحزمة من سجل npm، وهذا الطلب يوصل لـ npm (التابعة لـ GitHub) بعنوان IP ومعلومات مثل إصدار npm وNode ونظام التشغيل، حسب <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">بيان خصوصية GitHub</a>.</p>
@@ -37,7 +46,7 @@ export const PAGES = {
 <h2>الأمان</h2>
 <p>كل الاتصالات بالموقع والأداة المستضافة مشفّرة بـ HTTPS. الأداة ما تفتح روابط ولا تتصل بأي خدمة ثانية، وما عندها وصول لحساباتك أو ملفاتك، تشوف بس الكود اللي ينرسل لها.</p>
 <h2>الأطفال</h2>
-<p>حركة أداة للمطوّرين والمصمّمين، وما أجمع بيانات شخصية من أي أحد، ومنهم الأطفال.</p>
+<p>حركة أداة للمطوّرين والمصمّمين، وما هي موجّهة للأطفال، وما أجمع بيانات شخصية من الأطفال عن قصد.</p>
 <h2>لما تراسلني</h2>
 <p>إذا راسلتني على <a href="mailto:hello@harakah.si">hello@harakah.si</a> أو فتحت بلاغ على GitHub، أستخدم اللي ترسله عشان أرد عليك فقط، وما أشاركه مع أحد. البلاغات على GitHub عامة.</p>
 <h2>التغييرات والتواصل</h2>
@@ -46,12 +55,20 @@ export const PAGES = {
 <p class="upd">Last updated: ${PRIVACY_UPDATED}</p>
 <p>Harakah is built and run by me, Amro Alemam. This page explains exactly what reaches me and what doesn't.</p>
 <h2>In short</h2>
-<ul><li>The site has no accounts, no sign-up forms and no cookies.</li>
+<ul><li>The site has no accounts. It has one optional form, the Harakah Pro waitlist, which saves only your email.</li>
+<li>The site uses Google Analytics 4, with analytics cookies, to understand how it's used, unless your browser sends a do-not-track signal or you're in Europe. It never receives your email or any code or text you copy.</li>
 <li>The harakah-fixer tool and the Harakah skill run on your computer. They don't send your files or any data to Harakah.</li>
 <li>The hosted tool (mcp.harakah.si) receives the code an AI assistant sends it, checks or fixes it in memory and returns the result. We don't store or log the code or the result.</li>
-<li>The only parties that receive technical data are Cloudflare (which hosts the site and the hosted tool) and npm (which serves the package).</li></ul>
+<li>The only parties that receive technical data are Cloudflare (which hosts the site and the hosted tool), Google (site analytics) and npm (which serves the package).</li></ul>
 <h2>The harakah.si website</h2>
-<p>The site is hosted on Cloudflare Pages and uses Cloudflare Web Analytics. It sets no cookies and counts page views using details such as the page, the referring site, browser and device type, and approximate country. Cloudflare processes your IP address and request data to serve and protect the site, under <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</p>
+<p>The site is hosted on Cloudflare Pages and uses Cloudflare Web Analytics, which sets no cookies and counts page views using details such as the page, the referring site, browser and device type, and approximate country. Cloudflare processes your IP address and request data to serve and protect the site, under <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare's privacy policy</a>.</p>
+<p>We also use Google Analytics 4 to learn which pages are read, which commands are copied and where visits come from. Google processes this data on our behalf under <a href="https://policies.google.com/privacy">Google's privacy policy</a>. What it receives:</p>
+<ul><li>The page's path, title and language (no other parameters from the address), and only the name of the site you came from.</li>
+<li>Events with fixed values: which command you copied, from a known list (such as <code>check</code> or <code>doctor</code>), never its text; clicks on GitHub, npm, X and contact links; opening the tool page or the documentation pages; changing the language or theme; using the demos; and whether a waitlist sign-up worked.</li>
+<li>Technical data Google collects automatically, such as browser and device type and approximate country. Google Analytics 4 does not log or store IP addresses.</li></ul>
+<p>Never sent: your email address, any code or text you copy or type, or anything from the hosted tool. Google signals and ad personalization are turned off, and we don't use this data for advertising. It's kept in Google Analytics for at most 14 months.</p>
+<p>Cookies: <code>_ga</code> and <code>_ga_JKC6J9TEJW</code>, set by Google Analytics to recognise repeat visits, last up to two years. Google Analytics doesn't load and these cookies aren't set if your browser sends Global Privacy Control or Do Not Track, or if your device's time zone is in Europe. You can also block them with the <a href="https://tools.google.com/dlpage/gaoptout">Google Analytics opt-out add-on</a> or any ad blocker; the site works the same without them.</p>
+<p>The Harakah Pro waitlist is optional. It saves your email, the time you signed up and the page language in Cloudflare Workers KV, and we use it only to email you once when Harakah Pro opens. It doesn't save your IP address or browser details. To have your email removed, write to <a href="mailto:hello@harakah.si">hello@harakah.si</a>.</p>
 <p>Your choices on the site (language, light or dark theme, digit style and palette) are saved only in your browser (localStorage) and never sent to us.</p>
 <h2>The tool and the skill</h2>
 <p><code>npx -y -p harakah-fixer harakah-fix</code> commands check and fix files on your computer. The tool has no tracking or usage analytics and doesn't upload your code anywhere. The first time you run it, npx downloads the package from the npm registry. That request reaches npm (part of GitHub) with your IP address and details such as your npm, Node.js and OS versions, under <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub's privacy statement</a>.</p>
@@ -67,7 +84,7 @@ export const PAGES = {
 <h2>Security</h2>
 <p>All connections to the site and the hosted tool are encrypted with HTTPS. The hosted tool doesn't fetch URLs or call any other service, and it has no access to your accounts or files; it only sees the code sent to it.</p>
 <h2>Children</h2>
-<p>Harakah is a tool for developers and designers. It collects no personal data from anyone, children included.</p>
+<p>Harakah is a tool for developers and designers. It isn't directed at children, and we don't knowingly collect personal data from children.</p>
 <h2>When you contact us</h2>
 <p>If you email <a href="mailto:hello@harakah.si">hello@harakah.si</a> or open a GitHub issue, we use what you send only to reply, and we don't share it. GitHub issues are public.</p>
 <h2>Changes and contact</h2>

@@ -25,6 +25,10 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 const write = (rel, data) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, data); };
 const copy = (src, rel) => { const f = path.join(OUT, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.copyFileSync(src, f); };
+// Google Analytics 4 (site-src/analytics.js): loads itself only on https://harakah.si and skips GPC/DNT and European
+// visitors; added to the landing, /tool/ and the doc pages, never the 404. One tag per page, before </body>.
+const GA_TAG = '<script defer src="/analytics.js"></script>';
+const withAnalytics = (html) => { const i = html.lastIndexOf("</body>"); if (i < 0) throw new Error("no </body> for the analytics tag"); return html.slice(0, i) + GA_TAG + html.slice(i); };
 
 const src = fs.readFileSync(path.join(WEB, "landing.html"), "utf8");
 const TOOL_PAGE = fs.readFileSync(path.join(ROOT, "site-src", "tool.html"), "utf8");
@@ -51,8 +55,9 @@ function landing(lang) {
   if (left) throw new Error(`unfilled placeholders: ${[...new Set(left)].join(", ")}`);
   return t;
 }
-write("index.html", landing("ar"));
-write("en/index.html", landing("en"));
+write("index.html", withAnalytics(landing("ar")));
+write("en/index.html", withAnalytics(landing("en")));
+copy(path.join(ROOT, "site-src", "analytics.js"), "analytics.js");
 
 // referenced assets only: icons/OG, fonts (+ their OFL license), demo media
 for (const f of fs.readdirSync(path.join(WEB, "assets"))) copy(path.join(WEB, "assets", f), `assets/${f}`);
@@ -81,7 +86,7 @@ const toolPage = TOOL_PAGE.replace(/\{\{ORIGIN\}\}/g, ORIGIN);
 write("tool/index.html", TOOL ? `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Harakah tool · أداة حركة</title><link rel="icon" href="/favicon.ico"><meta http-equiv="refresh" content="0;url=${escAttr(TOOL)}"></head>
 <body><p><a href="${escAttr(TOOL)}">Open the tool</a> · <a href="${escAttr(TOOL)}" lang="ar" dir="rtl">افتح الأداة</a></p></body></html>
-` : toolPage);
+` : withAnalytics(toolPage));
 
 // a real 404 (Cloudflare Pages serves 404.html with status 404; without it, unknown paths got the home page with 200).
 // Colours are /tool/'s palette, read from its source so the brand stays in one place; the theme follows the system.
@@ -97,9 +102,9 @@ main{padding:24px;max-width:34rem;text-align:center}h1{font-size:28px;margin:0 0
 `);
 
 // /privacy/, /terms/, /support/ (site-src/legal.mjs): Arabic then English on one page, same palette as /tool/ and the 404,
-// no scripts. Linked from plugin listings and package metadata, so their URLs stay fixed.
+// no inline scripts (only the analytics tag). Linked from plugin listings and package metadata, so their URLs stay fixed.
 const { PAGES } = await import(new URL("../site-src/legal.mjs", import.meta.url).href);
-for (const [slug, pg] of Object.entries(PAGES)) write(`${slug}/index.html`, `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+for (const [slug, pg] of Object.entries(PAGES)) write(`${slug}/index.html`, withAnalytics(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${pg.title} · Harakah</title><meta name="description" content="${escAttr(pg.desc)}"><link rel="canonical" href="${ORIGIN}/${slug}/"><link rel="icon" href="/favicon.ico">
 <style>@font-face{font-family:"IBM Plex Sans Arabic";src:url("/fonts/IBMPlexSansArabic-Regular.ttf");font-weight:400;font-display:swap}
 @font-face{font-family:"IBM Plex Sans Arabic";src:url("/fonts/IBMPlexSansArabic-SemiBold.ttf");font-weight:600;font-display:swap}
@@ -113,7 +118,7 @@ footer{color:var(--mute);padding-top:32px;padding-bottom:40px}</style></head>
 <body><header><a class="logo" href="/">حركة · Harakah</a><nav><a href="/privacy/">الخصوصية · Privacy</a><a href="/terms/">الشروط · Terms</a><a href="/support/">الدعم · Support</a><a href="/mcp/">الموصّل · Connector</a></nav></header>
 <main>${pg.body}</main>
 <footer><a href="/">الصفحة الرئيسية</a> · <a href="/en/" lang="en" dir="ltr">Home (English)</a> · <a href="https://github.com/harakah-si/harakah" lang="en" dir="ltr">GitHub</a></footer></body></html>
-`);
+`));
 
 // Content-Security-Policy: everything is served from this origin. Inline scripts are allowed by their sha256 (computed
 // from the pages just written, so it can't drift); inline styles and style="" attributes stay allowed; data: images for the
@@ -125,8 +130,13 @@ const hashes = [...new Set(pages.flatMap((f) => [...fs.readFileSync(f, "utf8").m
 // Cloudflare Web Analytics: the beacon script Pages injects comes from static.cloudflareinsights.com and reports to
 // cloudflareinsights.com; without these two sources the CSP blocks it and no visit is counted.
 const CF_BEACON = "https://static.cloudflareinsights.com", CF_REPORT = "https://cloudflareinsights.com";
-const CSP = ["default-src 'self'", `script-src 'self' ${CF_BEACON} ${hashes.join(" ")}`, "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
-  "media-src 'self'", `connect-src 'self' ${CF_REPORT}`, "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join("; ");
+// Google Analytics 4: gtag.js from www.googletagmanager.com, hits to the regional *.google-analytics.com collectors
+// (and *.analytics.google.com / *.googletagmanager.com, which gtag may also use); the image hosts are gtag's fallback.
+const GA_SCRIPT = "https://www.googletagmanager.com";
+const GA_CONNECT = "https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com";
+const GA_IMG = "https://*.google-analytics.com https://*.googletagmanager.com";
+const CSP = ["default-src 'self'", `script-src 'self' ${CF_BEACON} ${GA_SCRIPT} ${hashes.join(" ")}`, "style-src 'self' 'unsafe-inline'", `img-src 'self' data: ${GA_IMG}`, "font-src 'self'",
+  "media-src 'self'", `connect-src 'self' ${CF_REPORT} ${GA_CONNECT}`, "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'"].join("; ");
 
 // Cloudflare Pages / Netlify config
 write("_headers", `/*
