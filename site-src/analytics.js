@@ -10,7 +10,7 @@
 // - page_location keeps only the path and ?lang=; page_referrer keeps a same-origin path or another site's origin.
 // - Events go through an allowlist: known names and parameters, short ASCII values only. Code, commands as typed,
 //   copied text and email addresses never reach it: copies are reported by which command they were, from a fixed list.
-// - Initialises once per page; the page view is sent once.
+// - Initialises once per page; GA sends the one page view, with the cleaned address.
 (function () {
   'use strict';
   var MEASUREMENT_ID = 'G-JKC6J9TEJW';
@@ -119,17 +119,13 @@
   w.gtag = w.gtag || gtag;
   gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
   gtag('js', new Date());
-  var pv = { page_location: cleanLocation(loc), page_referrer: cleanReferrer(doc.referrer, loc), page_title: doc.title };
-  gtag('config', MEASUREMENT_ID, {
-    send_page_view: false,
-    allow_google_signals: false,
-    allow_ad_personalization_signals: false,
-    page_location: pv.page_location,
-    page_referrer: pv.page_referrer,
-    page_title: pv.page_title,
-    site_language: (root.getAttribute('data-lang') || root.lang) === 'en' ? 'en' : 'ar'
-  });
-  gtag('event', 'page_view', pv);
+  // The cleaned address, referrer and title are set for every hit, not passed to one event: GA otherwise reads the
+  // browser's own address for each event and for the page view it sends by itself (it sends one even with
+  // send_page_view off). So GA's single page view, its history page views and our events all carry these.
+  var pv = { page_location: cleanLocation(loc), page_referrer: cleanReferrer(doc.referrer, loc), page_title: doc.title,
+    site_language: (root.getAttribute('data-lang') || root.lang) === 'en' ? 'en' : 'ar' };
+  gtag('set', pv);
+  gtag('config', MEASUREMENT_ID, { allow_google_signals: false, allow_ad_personalization_signals: false });
 
   function track(name, params) {
     var clean = cleanParams(name, params || {});

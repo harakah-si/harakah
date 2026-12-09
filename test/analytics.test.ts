@@ -81,19 +81,21 @@ test("analytics: loads once on https://harakah.si with Google signals and ad per
   assert.deepEqual(cmds[0], ["consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" }]);
   const config = cmds.find((a) => a[0] === "config");
   assert.equal(config[1], "G-JKC6J9TEJW");
-  assert.equal(config[2].send_page_view, false);
+  assert.equal(config[2].send_page_view, undefined, "GA sends the single page view itself");
   assert.equal(config[2].allow_google_signals, false);
   assert.equal(config[2].allow_ad_personalization_signals, false);
-  assert.equal(config[2].page_location, "https://harakah.si/en/?lang=en");
-  assert.equal(config[2].page_referrer, "https://news.example/");
-  assert.equal(config[2].site_language, "en");
-  const pv = events().filter((e) => e[0] === "page_view");
-  assert.equal(pv.length, 1);
-  assert.equal(pv[0][1].page_location, "https://harakah.si/en/?lang=en");
+  // the cleaned page fields are set for every hit (GA's page view, history page views, events), before the config
+  const set = cmds.filter((a) => a[0] === "set");
+  assert.equal(set.length, 1);
+  assert.ok(cmds.indexOf(set[0]) < cmds.indexOf(config));
+  assert.equal(set[0][1].page_location, "https://harakah.si/en/?lang=en");
+  assert.equal(set[0][1].page_referrer, "https://news.example/");
+  assert.equal(set[0][1].site_language, "en");
+  assert.equal(events().filter((e) => e[0] === "page_view").length, 0, "no second page view sent by hand");
   // a second copy of the tag on the page does nothing
   vm.runInNewContext(SRC, w);
   assert.equal(scripts.length, 1);
-  assert.equal(events().filter((e) => e[0] === "page_view").length, 1);
+  assert.equal(commands().filter((a) => a[0] === "config" || a[0] === "set").length, 2);
 });
 
 test("analytics: never loads off production, under GPC/DNT, for Europe or an unknown time zone", () => {
